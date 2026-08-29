@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>صندوقي 🌷</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="petals"></div>
+<div class="wrap">
+
+  <!-- ===== شاشة الدخول ===== -->
+  <div class="login-card" id="loginCard">
+    <div class="brand" style="margin-bottom:18px;">
+      <h1 style="font-size:2rem;">🌸</h1>
+    </div>
+    <h2>مرحبًا بعودتك</h2>
+    <p class="sub">هذا المكان لكِ وحدك</p>
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">البريد الإلكتروني</label>
+        <input type="email" id="email" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="password">كلمة المرور</label>
+        <input type="password" id="password" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="primary" id="loginBtn">دخول 🤍</button>
+      <div class="error-msg" id="loginError"></div>
+    </form>
+  </div>
+
+  <!-- ===== الصندوق ===== -->
+  <div class="inbox-wrap" id="inboxWrap">
+    <div class="inbox-header">
+      <h2>💌 رسائلي</h2>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="unread-pill" id="unreadPill">0 غير مقروءة</span>
+        <button class="logout-btn" id="logoutBtn">خروج</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="active" data-filter="all">الكل</button>
+      <button data-filter="unread">غير مقروءة</button>
+      <button data-filter="saved">محفوظة</button>
+      <button data-filter="archived">مؤرشفة</button>
+    </div>
+
+    <div class="msg-list" id="msgList"></div>
+
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <span class="emoji">🌷</span>
+      لا توجد رسائل هنا بعد
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const loginCard = document.getElementById('loginCard');
+  const inboxWrap = document.getElementById('inboxWrap');
+  const loginForm = document.getElementById('loginForm');
+  const loginError = document.getElementById('loginError');
+  const loginBtn = document.getElementById('loginBtn');
+  const msgList = document.getElementById('msgList');
+  const emptyState = document.getElementById('emptyState');
+  const unreadPill = document.getElementById('unreadPill');
+  const tabs = document.querySelectorAll('.tabs button');
+
+  let messages = [];
+  let currentFilter = 'all';
+
+  function timeAgo(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function render() {
+    let filtered = messages;
+    if (currentFilter === 'unread') filtered = messages.filter(m => !m.is_read);
+    else if (currentFilter === 'saved') filtered = messages.filter(m => m.is_saved);
+    else if (currentFilter === 'archived') filtered = messages.filter(m => m.is_archived);
+    else filtered = messages.filter(m => !m.is_archived);
+
+    unreadPill.textContent = `${messages.filter(m => !m.is_read).length} غير مقروءة`;
+
+    msgList.innerHTML = '';
+    if (filtered.length === 0) {
+      emptyState.style.display = 'block';
+      return;
+    }
+    emptyState.style.display = 'none';
+
+    filtered.forEach(m => {
+      const card = document.createElement('div');
+      card.className = 'msg-card' + (!m.is_read ? ' unread' : '');
+      card.innerHTML = `
+        <div class="msg-label">💌 رسالة مجهولة</div>
+        <p class="content"></p>
+        <div class="meta">
+          <span class="time">${timeAgo(m.created_at)}</span>
+          <div class="msg-actions">
+            <button class="star-btn ${m.is_saved ? 'on' : ''}" title="حفظ">${m.is_saved ? '⭐' : '☆'}</button>
+            <button class="archive-btn ${m.is_archived ? 'on' : ''}" title="أرشفة">🗂️</button>
+            <button class="delete-btn" title="حذف">🗑️</button>
+          </div>
+        </div>
+      `;
+      card.querySelector('.content').textContent = m.content;
+
+      card.addEventListener('click', async (ev) => {
+        if (ev.target.closest('button')) return;
+        if (!m.is_read) await markRead(m.id);
+      });
+
+      card.querySelector('.star-btn').addEventListener('click', () => toggleField(m.id, 'is_saved', !m.is_saved));
+      card.querySelector('.archive-btn').addEventListener('click', () => toggleField(m.id, 'is_archived', !m.is_archived));
+      card.querySelector('.delete-btn').addEventListener('click', () => deleteMessage(m.id));
+
+      msgList.appendChild(card);
+    });
+  }
+
+  async function loadMessages() {
+    const { data, error } = await client
+      .from('messages')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (!error) {
+      messages = data;
+      render();
+    }
+  }
+
+  async function markRead(id) {
+    await client.from('messages').update({ is_read: true }).eq('id', id);
+    const m = messages.find(x => x.id === id);
+    if (m) m.is_read = true;
+    render();
+  }
+
+  async function toggleField(id, field, value) {
+    await client.from('messages').update({ [field]: value }).eq('id', id);
+    const m = messages.find(x => x.id === id);
+    if (m) m[field] = value;
+    render();
+  }
+
+  async function deleteMessage(id) {
+    if (!confirm('حذف هذه الرسالة نهائيًا؟')) return;
+    await client.from('messages').delete().eq('id', id);
+    messages = messages.filter(x => x.id !== id);
+    render();
+  }
+
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      tabs.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      render();
+    });
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+    await client.auth.signOut();
+    location.reload();
+  });
+
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    loginError.style.display = 'none';
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'جارِ الدخول...';
+
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    const { error } = await client.auth.signInWithPassword({ email, password });
+
+    loginBtn.disabled = false;
+    loginBtn.textContent = 'دخول 🤍';
+
+    if (error) {
+      loginError.textContent = 'بيانات الدخول غير صحيحة';
+      loginError.style.display = 'block';
+      return;
+    }
+    enterInbox();
+  });
+
+  async function enterInbox() {
+    loginCard.style.display = 'none';
+    inboxWrap.style.display = 'block';
+    await loadMessages();
+
+    // تحديث لحظي عند وصول رسالة جديدة
+    client
+      .channel('messages-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
+        messages.unshift(payload.new);
+        render();
+      })
+      .subscribe();
+  }
+
+  // إبقاء الجلسة مفتوحة إن كانت موجودة مسبقًا
+  (async () => {
+    const { data } = await client.auth.getSession();
+    if (data.session) enterInbox();
+  })();
+</script>
+</body>
+</html>

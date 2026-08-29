@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>إلى أمل 🤍</title>
+<meta name="description" content="اترك رسالة مجهولة إلى أمل" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="petals"></div>
+<div class="wrap">
+
+  <div class="brand">
+    <h1>إلى أمل</h1>
+    <p class="tagline">مساحة صغيرة لِما لم يجد طريقه إليّ بعد</p>
+  </div>
+
+  <svg class="ribbon-divider" viewBox="0 0 140 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M2 11C20 -2 30 24 48 11C66 -2 76 24 94 11C104 4 112 4 120 11" stroke="#D98BA8" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="70" cy="11" r="3" fill="#F7C6D9" stroke="#D98BA8" stroke-width="1"/>
+  </svg>
+
+  <p class="dhikr">﴿ألا بذكر الله تطمئن القلوب﴾</p>
+
+  <!-- ===== نموذج الإرسال ===== -->
+  <div class="card" id="formCard">
+    <form id="msgForm" autocomplete="off">
+      <textarea
+        id="content"
+        maxlength="1000"
+        placeholder="اكتبي ما يحلو لكِ... ستصل إليّ دون أن أعرف من أرسلها 🤍"
+        required
+      ></textarea>
+      <div class="char-count"><span id="charNum">0</span> / 1000</div>
+
+      <!-- حقل مصيدة للبوتات — لا يظهر لمستخدم حقيقي -->
+      <div class="hp-field" aria-hidden="true">
+        <label for="website">اتركي هذا الحقل فارغًا</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <button type="submit" class="primary" id="sendBtn">أرسلها مجهولة 🤍</button>
+      <div class="error-msg" id="errorMsg"></div>
+    </form>
+  </div>
+
+  <!-- ===== حالة النجاح ===== -->
+  <div class="card success" id="successCard">
+    <span class="emoji">🌷 → 💌</span>
+    <h2>وصلت رسالتك إلى أمل 🤍</h2>
+    <p>شكرًا لأنك تركتِ شيئًا من قلبكِ هنا.</p>
+    <p class="dhikr-small">سبحان الله وبحمده، سبحان الله العظيم</p>
+    <button class="ghost" id="againBtn">أرسل رسالة أخرى</button>
+  </div>
+
+  <p class="footer-note">صُنع بحب، لأجل الكلمات التي لا تُقال 🤍</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const form = document.getElementById('msgForm');
+  const textarea = document.getElementById('content');
+  const charNum = document.getElementById('charNum');
+  const sendBtn = document.getElementById('sendBtn');
+  const errorMsg = document.getElementById('errorMsg');
+  const formCard = document.getElementById('formCard');
+  const successCard = document.getElementById('successCard');
+  const againBtn = document.getElementById('againBtn');
+
+  const THROTTLE_MS = 15000; // منع الإرسال المتكرر خلال 15 ثانية
+  const THROTTLE_KEY = 'amel_last_sent';
+
+  textarea.addEventListener('input', () => {
+    charNum.textContent = textarea.value.length;
+  });
+
+  function showError(msg) {
+    errorMsg.textContent = msg;
+    errorMsg.style.display = 'block';
+  }
+
+  function hideError() {
+    errorMsg.style.display = 'none';
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideError();
+
+    const honeypot = document.getElementById('website').value;
+    if (honeypot) {
+      // بوت على الأغلب — تجاهل بصمت واعرضي رسالة نجاح مزيفة
+      formCard.style.display = 'none';
+      successCard.style.display = 'block';
+      return;
+    }
+
+    const text = textarea.value.trim();
+    if (!text) {
+      showError('لا يمكن إرسال رسالة فارغة 🤍');
+      return;
+    }
+    if (text.length > 1000) {
+      showError('الرسالة طويلة جدًا (الحد الأقصى 1000 حرف)');
+      return;
+    }
+
+    const last = Number(localStorage.getItem(THROTTLE_KEY) || 0);
+    if (Date.now() - last < THROTTLE_MS) {
+      showError('تم إرسال رسالة للتو، انتظري قليلاً قبل إرسال أخرى 🤍');
+      return;
+    }
+
+    if (!SUPABASE_URL.startsWith('http')) {
+      showError('الموقع غير مهيأ بعد — راجعي ملف README.md');
+      return;
+    }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = 'جارِ الإرسال...';
+
+    const { error } = await client.from('messages').insert({ content: text });
+
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'أرسلها مجهولة 🤍';
+
+    if (error) {
+      showError('حدث خطأ ما، حاولي مرة أخرى 🤍');
+      console.error(error);
+      return;
+    }
+
+    localStorage.setItem(THROTTLE_KEY, String(Date.now()));
+    formCard.style.display = 'none';
+    successCard.style.display = 'block';
+  });
+
+  againBtn.addEventListener('click', () => {
+    textarea.value = '';
+    charNum.textContent = '0';
+    successCard.style.display = 'none';
+    formCard.style.display = 'block';
+  });
+</script>
+</body>
+</html>

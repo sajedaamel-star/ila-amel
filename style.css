@@ -31,7 +31,6 @@ body {
   overflow-x: hidden;
 }
 
-/* soft ambient petals in the background — subtle, not childish */
 .petals {
   position: fixed;
   inset: 0;
@@ -54,7 +53,6 @@ body {
   padding: 40px 18px 32px;
 }
 
-/* --- header / divider signature element --- */
 .brand {
   text-align: center;
   margin-bottom: 6px;
@@ -93,7 +91,6 @@ body {
   line-height: 1.9;
 }
 
-/* --- card --- */
 .card {
   width: 100%;
   max-width: 460px;
@@ -134,13 +131,16 @@ textarea::placeholder { color: var(--ink-soft); opacity: 0.7; }
   direction: ltr;
 }
 
-/* honeypot — visually hidden, still in flow for real browsers/screen readers off */
 .hp-field {
   position: absolute;
-  left: -9999px;
   width: 1px;
   height: 1px;
-  opacity: 0;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
   pointer-events: none;
 }
 
@@ -190,7 +190,6 @@ button.ghost {
   opacity: 0.85;
 }
 
-/* --- success state --- */
 .success {
   text-align: center;
   display: none;
@@ -234,7 +233,6 @@ button.ghost {
   display: none;
 }
 
-/* ============ INBOX ============ */
 .login-card {
   width: 100%;
   max-width: 380px;
@@ -421,4 +419,4 @@ button.ghost {
 @media (max-width: 420px) {
   .brand h1 { font-size: 2.1rem; }
   .card, .login-card { padding: 22px 16px; }
-}
+  }

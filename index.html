@@ -129,7 +129,7 @@
     sendBtn.textContent = 'أرسلها مجهولة 🤍';
 
     if (error) {
-      showError('حدث خطأ ما، حاولي مرة أخرى 🤍');
+      showError('خطأ: ' + (error.message || JSON.stringify(error)));
       console.error(error);
       return;
     }
